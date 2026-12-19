@@ -41,3 +41,7 @@ out/
 dump.rdb
 *.aof
 appendonlydir/
+
+### Docker Compose ###
+# DB 비밀번호, JWT/암호화 비밀값
+.env
