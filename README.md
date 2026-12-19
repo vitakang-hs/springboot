@@ -880,7 +880,11 @@ PostgreSQL, Redis, 메일 서버 없이 실행됩니다. `test` 프로필이 H2 
 
 ## CI/CD
 
-GitHub Actions를 통해 push/PR 시 빌드 및 테스트를 자동 실행합니다.
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml)이 PR과 `master` push마다 빌드와 전체 테스트를 자동 실행합니다.
+
+- 테스트가 H2 메모리 DB를 쓰므로 DB/Redis나 비밀값 설정 없이 실행됩니다.
+- 실패하면 실행 결과 페이지의 Artifacts에서 테스트 리포트(`test-report`)를 내려받아 원인을 볼 수 있습니다.
+- 배포(CD)는 아직 구성하지 않았습니다.
 
 ## 개발 현황
 
@@ -928,7 +932,8 @@ GitHub Actions를 통해 push/PR 시 빌드 및 테스트를 자동 실행합니
 - [ ] Swagger API 문서 보강 (각 API에 어노테이션 추가)
 - [x] 테스트 코드 작성
 - [ ] Docker Compose 환경 구성
-- [ ] GitHub Actions CI/CD 구성
+- [x] GitHub Actions CI 구성 (빌드/테스트)
+- [ ] 배포(CD) 구성
 
 ## 참고
 
