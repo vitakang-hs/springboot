@@ -714,6 +714,30 @@ Spring Security의 OAuth2 Login 기능을 사용합니다. 기본적으로 세�
 
 ## 실행 방법
 
+### 빠른 실행 (Docker만 있으면 됨)
+
+Java, PostgreSQL, Redis를 설치하지 않고 앱까지 한 번에 실행합니다.
+
+```bash
+./init-env.sh                                  # 최초 1회: 무작위 비밀값으로 .env 생성
+docker compose --profile app up -d --build --wait
+```
+
+`http://localhost:8080`으로 접속합니다. 메일 설정이 없으면 회원가입 인증코드는 앱 로그에 출력됩니다.
+
+```bash
+docker compose logs app | grep 인증코드        # 인증코드 확인
+docker compose --profile app down              # 종료 (데이터 유지)
+docker compose --profile app down -v           # 종료 + 데이터 삭제
+```
+
+- 포트가 겹치면 `.env`의 `DB_PORT`, `REDIS_PORT`, `APP_PORT`를 바꿉니다.
+- 구글 로그인과 메일 발송은 `.env`의 해당 항목을 채우면 동작합니다.
+- `.env`의 암호화 값(`HYUNSU_CRYPTO_*`)을 바꾸면 기존 회원의 이메일을 복호화할 수 없으므로 잘 보관합니다.
+- 이미지에는 실행 파일만 들어가며, `application-local.yml`과 `.env`는 포함되지 않습니다 (`.dockerignore`).
+
+개발할 때는 아래처럼 DB/Redis만 띄우고 앱은 IDE에서 실행합니다.
+
 ### 1. 인프라 실행
 
 #### 방법 A. 로컬 수동 구동 (현재 개발 환경)
@@ -746,11 +770,23 @@ redis-cli ping
 
 #### 방법 B. Docker Compose
 
-PostgreSQL, Redis를 한번에 실행합니다.
+PostgreSQL, Redis만 한번에 실행합니다. (`.env` 없이도 됩니다)
 
 ```bash
-docker compose up -d
+docker compose up -d --wait
 ```
+
+`application-local.yml`에는 아래처럼 입력합니다. (`.env`를 만들었다면 그 안의 `DB_*` 값을 사용)
+
+```yaml
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/develop_hs
+    username: springboot
+    password: springboot
+```
+
+> 방법 A로 이미 실행 중이면 포트(5432, 6379)가 겹치므로 먼저 종료합니다. 두 방법의 DB 데이터는 서로 별개입니다.
 
 ### 2. 환경 설정
 
@@ -931,7 +967,7 @@ PostgreSQL, Redis, 메일 서버 없이 실행됩니다. `test` 프로필이 H2 
 - [ ] 인증코드 발송 시 이미 가입된 이메일에 대한 안내 처리
 - [ ] Swagger API 문서 보강 (각 API에 어노테이션 추가)
 - [x] 테스트 코드 작성
-- [ ] Docker Compose 환경 구성
+- [x] Docker Compose 환경 구성 (DB/Redis, 앱 포함 실행)
 - [x] GitHub Actions CI 구성 (빌드/테스트)
 - [ ] 배포(CD) 구성
 

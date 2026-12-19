@@ -1,0 +1,72 @@
+# PostgreSQL/Redis만:  docker compose up -d
+# 앱까지 전부:         docker compose --profile app up -d --build   (먼저 ./init-env.sh로 .env 생성)
+#
+# 포트는 이 컴퓨터에서만 접근할 수 있게 127.0.0.1에 연다 (같은 네트워크의 다른 기기에 노출되지 않음).
+name: springboot
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      TZ: Asia/Seoul
+      POSTGRES_DB: ${DB_NAME:-develop_hs}
+      POSTGRES_USER: ${DB_USER:-springboot}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-springboot}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    profiles: [app]
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # JWT/암호화 비밀값(HYUNSU_*)과 선택 설정(메일 등)은 .env에서 그대로 전달된다
+    env_file: .env
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${DB_NAME:-develop_hs}
+      SPRING_DATASOURCE_USERNAME: ${DB_USER:-springboot}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-springboot}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_JPA_SHOW_SQL: "false"
+      HYUNSU_JWT_ACCESSTOKENVALIDITYMINUTES: 30
+      HYUNSU_JWT_REFRESHTOKENVALIDITYDAYS: 14
+      # HTTPS로 서비스할 때는 .env에서 COOKIE_SECURE=true로 바꾼다
+      HYUNSU_AUTH_COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # 값이 없으면 앱이 시작되지 않으므로 기본값을 둔다 (이 경우 구글 로그인만 동작하지 않음)
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENTID: ${GOOGLE_CLIENT_ID:-not-configured}
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENTSECRET: ${GOOGLE_CLIENT_SECRET:-not-configured}
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_SCOPE: email,profile
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "</dev/tcp/localhost/8080"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db-data:
+  redis-data:
