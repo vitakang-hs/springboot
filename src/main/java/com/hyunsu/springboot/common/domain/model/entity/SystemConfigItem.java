@@ -16,7 +16,6 @@ import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * 설정 항목 (key-value).
@@ -39,8 +38,6 @@ import java.util.List;
 @EntityListeners(AuditingEntityListener.class)
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class SystemConfigItem {
-
-    private static final String LIST_DELIMITER = ",";
 
     @Id
     @Column(name = "config_key", length = 100)
@@ -73,25 +70,12 @@ public class SystemConfigItem {
     /**
      * 설정값 변경.
      * 관리자 설정 화면에서 value를 수정할 때 사용하는 유일한 변경 메서드.
+     * 키별 형식/범위 검증은 SystemConfigKey가 담당하며, 호출하는 Service가 검증된 값을 넘긴다.
      */
     public void changeValue(String newValue) {
         if (newValue == null || newValue.isBlank()) {
             throw new IllegalArgumentException("설정값은 비어 있을 수 없습니다.");
         }
         this.value = newValue;
-    }
-
-    /**
-     * value를 정수로 해석한다. valueType이 TEXT이고 숫자 형식인 항목(예: LOGIN_MAX_FAIL_COUNT)에서 사용한다.
-     */
-    public int valueAsInt() {
-        return Integer.parseInt(value);
-    }
-
-    /**
-     * value를 콤마(,)로 구분된 목록으로 해석한다. valueType이 LIST인 항목(예: POST_PAGE_SIZE_OPTIONS)에서 사용한다.
-     */
-    public List<String> valueAsList() {
-        return List.of(value.split(LIST_DELIMITER));
     }
 }

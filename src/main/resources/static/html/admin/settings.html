@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>관리자 설정 - hyunsu-delveloper</title>
+    <link rel="stylesheet" href="/css/common.css">
+    <link rel="stylesheet" href="/css/admin/admin-layout.css">
+    <link rel="stylesheet" href="/css/admin/board.css">
+    <link rel="stylesheet" href="/css/admin/settings.css">
+</head>
+<body>
+
+<canvas id="background"></canvas>
+
+<div id="adminLayout"></div>
+
+<main class="admin-content">
+    <div class="board-header">
+        <h2 class="board-title">관리자 설정</h2>
+    </div>
+
+    <!-- 그룹 메뉴와 입력 항목은 settings.js가 /api/admin/configs 응답으로 채운다 -->
+    <div class="settings-layout" id="settingsLayout" hidden>
+        <nav class="settings-groups" id="groupMenu" aria-label="설정 그룹"></nav>
+
+        <form class="settings-form" id="settingsForm" novalidate>
+            <div id="settingFields"></div>
+            <div class="settings-actions">
+                <button type="submit" class="btn-write" id="saveBtn" disabled>저장</button>
+            </div>
+        </form>
+    </div>
+</main>
+
+<script src="/js/common/modal.js"></script>
+<script src="/js/common/common.js"></script>
+<script src="/js/common/background.js"></script>
+<script src="/js/admin/admin-layout.js"></script>
+<script src="/js/admin/board/board-common.js"></script>
+<script src="/js/admin/settings.js"></script>
+</body>
+</html>

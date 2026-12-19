@@ -115,7 +115,7 @@ application (Service) → domain.service (인터페이스) ← infrastructure (�
 
 | Aggregate | Root | 포함 요소 | 불변식 예시 |
 |---|---|---|---|
-| Member | `Member.java` | Email(VO), Password(VO) | 이메일 인증을 통과한 이메일만 저장 가능, 로그인 실패 5회 시 잠김, 모든 회원은 username/password를 보유 |
+| Member | `Member.java` | Email(VO), Password(VO) | 이메일 인증을 통과한 이메일만 저장 가능, 로그인 실패가 설정 횟수(기본 5회)에 도달하면 잠김, 모든 회원은 username/password를 보유 |
 | Post | `Post.java` | `Comment.java` | 게시글 삭제 시 댓글도 함께 삭제(soft delete), 작성자만 게시글/댓글 삭제 가능 |
 | SystemConfigGroup | `SystemConfigGroup.java` | `SystemConfigItem.java` | 그룹 자체는 관리자가 화면에서 추가/삭제하지 않음(코드 레벨 정의), 각 항목의 value만 변경 가능 |
 
@@ -145,6 +145,7 @@ src/main/java/com/hyunsu/springboot
  │   │   │   ├─ dto                  # MemberRegisterCommand.java, EmailCodeVerifyCommand.java, EmailCodeVerifyCommandResult.java, OAuthLoginCommand.java, OAuthLoginCommandResult.java
  │   │   │   ├─ MemberRegisterCommandService.java
  │   │   │   ├─ MemberEmailCommandService.java
+ │   │   │   ├─ AccountLockService.java   # 계정 잠금/자동 해제 정책 (로그인, 재발급, 구글 로그인 공용)
  │   │   │   └─ OAuthLoginCommandService.java   # 소셜 로그인 시 회원 조회/연동 처리 (신규 회원은 가입시키지 않고 결과만 반환)
  │   │   └─ query
  │   │       ├─ MemberAvailabilityQueryService.java   # 아이디 등 중복확인
@@ -224,10 +225,20 @@ src/main/java/com/hyunsu/springboot
  │           └─ GoogleOAuthLoginProvider.java        # global.security.OAuthLoginProvider의 구글 구현체
  │
  ├─ common                          # 설정값 관리 도메인 (Aggregate: SystemConfigGroup)
+ │   ├─ presentation
+ │   │   ├─ controller               # AdminConfigController.java (/api/admin/configs - ADMIN 전용)
+ │   │   ├─ mapper                   # SystemConfigMapper.java
+ │   │   └─ dto                      # SystemConfigUpdateRequest.java, SystemConfigGroupResponse.java
+ │   ├─ application
+ │   │   ├─ command
+ │   │   │   └─ SystemConfigUpdateCommandService.java   # 그룹 단위 일괄 수정 (하나라도 잘못되면 전체 롤백)
+ │   │   └─ query
+ │   │       ├─ SystemConfigQueryService.java   # 설정 화면용 조회
+ │   │       └─ SystemConfigReader.java         # 다른 도메인이 설정값을 읽는 창구 (값이 잘못되면 기본값으로 대체)
  │   └─ domain
  │       ├─ model
  │       │   ├─ entity                  # SystemConfigGroup.java (Aggregate Root - 설정 페이지 좌측 메뉴 단위), SystemConfigItem.java (key-value 설정 항목)
- │       │   └─ vo                      # ConfigValueType.java (TEXT/LIST - 관리자 화면 입력 UI 결정 기준)
+ │       │   └─ vo                      # ConfigValueType.java (TEXT/LIST), SystemConfigKey.java (코드가 쓰는 설정 키와 허용 범위/기본값)
  │       └─ repository               # SystemConfigGroupRepository.java, SystemConfigItemRepository.java (인터페이스, Spring Data JPA가 구현)
  │
  ├─ global                          # 전역 공통 영역
@@ -237,7 +248,8 @@ src/main/java/com/hyunsu/springboot
  │   ├─ security
  │   │   ├─ AuthenticationTokenFilterProvider.java   # 인증 필터 제공 인터페이스 (구체 구현은 auth가 담당)
  │   │   ├─ OAuthLoginProvider.java                   # OAuth2 로그인 구성요소 제공 인터페이스 (구체 구현은 auth가 담당)
- │   │   └─ JwtAuthenticationEntryPoint.java          # 인증 실패 시 ApiResponse 포맷으로 401 응답
+ │   │   ├─ JwtAuthenticationEntryPoint.java          # 미인증 요청에 ApiResponse 포맷으로 401 응답
+ │   │   └─ JwtAccessDeniedHandler.java               # 권한 부족 요청에 ApiResponse 포맷으로 403 응답
  │   ├─ exception
  │   │   ├─ GlobalExceptionHandler.java    # @RestControllerAdvice, 공통 예외 처리
  │   │   ├─ CustomErrorController.java      # 404 등 미처리 에러를 화면/API 경로별로 분기 응답
@@ -276,7 +288,8 @@ member (1) ──< (N) comment
 | email_hash | VARCHAR(64) | 이메일 SHA-256 해시 (검색/중복확인용, UNIQUE) |
 | role | VARCHAR(20) | 회원 권한 (USER, ADMIN) |
 | status | VARCHAR(20) | 계정 상태 (ACTIVE: 정상, LOCKED: 잠김, WITHDRAWN: 탈퇴) |
-| login_fail_count | SMALLINT | 로그인 연속 실패 횟수 (5회 도달 시 자동 LOCKED) |
+| login_fail_count | SMALLINT | 로그인 연속 실패 횟수 (설정값 `LOGIN_MAX_FAIL_COUNT` 도달 시 자동 LOCKED) |
+| locked_at | TIMESTAMP | 로그인 실패로 잠긴 시각 (LOCKED인데 NULL이면 자동 해제 대상 아님) |
 | created_at / updated_at | TIMESTAMP | 등록일 / 수정일 |
 | deleted_at | TIMESTAMP | 탈퇴 처리 시각 (soft delete) |
 
@@ -350,7 +363,7 @@ QNA("질문", adminOnly = false)
 ```
 
 - `adminOnly`는 해당 카테고리에 글을 쓸 수 있는 권한이 관리자로 제한되는지를 나타냅니다. `PostCategory`는 `member` 도메인의 `Role`을 직접 참조하지 않습니다 — Aggregate 설계 원칙(도메인 간 결합 최소화)에 따라, "관리자 전용인지" 여부만 board 도메인 스스로 표현하고, 실제 작성자의 `Role`과 비교해 작성 가능 여부를 판단하는 책임은 `PostWriteCommandService`가 집니다. `PostController`가 JWT 권한(`ROLE_ADMIN`)으로 관리자 여부를 판단해 `PostWriteCommand.admin`으로 넘깁니다.
-- `isNotice()`는 게시글 목록 조회 시 공지 상단 고정 정렬과, 공지 최대 노출 개수 제한(아래 설정값 `NOTICE_MAX_COUNT`)을 판단하는 데 사용됩니다.
+- `isNotice()`는 게시글 목록 조회 시 공지 여부를 판단하는 데 사용됩니다. 목록 상단에는 최신 공지를 설정값 `NOTICE_MAX_COUNT`개까지만 고정하고, 나머지 공지는 일반 글처럼 날짜순에 섞어 보여줍니다.
 - 카테고리명(라벨)이 필요한 응답(`PostListItemResponse.categoryName`)은 QueryDSL 쿼리 단계에서 DB 조인으로 가져오지 않고, `PostMapper`가 `PostCategory.valueOf(코드값).getLabel()`로 변환해 채웁니다. 즉 "원시 데이터(코드값) 조회"와 "표시용 라벨 변환"의 책임이 분리되어 있습니다.
 
 ### 설정값 관리 (system_config_group / system_config_item)
@@ -392,14 +405,33 @@ system_config_group (Aggregate Root)  -- 설정 페이지 좌측 메뉴(타이�
 | group_code | config_key | label | value | value_type |
 |---|---|---|---|---|
 | LOGIN | LOGIN_MAX_FAIL_COUNT | 로그인 실패 허용 횟수 | 5 | TEXT |
+| LOGIN | LOGIN_LOCK_MINUTES (V8 추가) | 계정 잠금 시간(분) | 30 | TEXT |
 | BOARD | NOTICE_MAX_COUNT | 공지 최대 노출 개수 | 5 | TEXT |
 | BOARD | POST_PAGE_SIZE_OPTIONS | 페이지 크기 선택지 | 10,20,50,100 | LIST |
 
-`SystemConfigItem` 엔티티는 `changeValue(String)` 메서드 하나만 변경 진입점으로 열어두고(setter 없음), `valueAsInt()` / `valueAsList()` 헬퍼로 TEXT/LIST 값을 호출부에서 바로 사용할 수 있게 했습니다. 예를 들어 `LoginCommandService`가 로그인 실패 허용 횟수를 하드코딩된 `5` 대신 `LOGIN_MAX_FAIL_COUNT` 설정값에서 읽어오도록 바꾸는 작업은 이 구조 위에서 진행할 예정입니다(아래 개발 현황 참고).
+`SystemConfigItem` 엔티티는 `changeValue(String)` 메서드 하나만 변경 진입점으로 열어둡니다(setter 없음). 키별 허용 범위와 기본값은 `SystemConfigKey` enum이 관리합니다.
 
-**관리자 전용 설정 페이지 (예정)**
+| 키 | 허용 값 | 적용되는 곳 |
+|---|---|---|
+| LOGIN_MAX_FAIL_COUNT | 1~100 | 로그인 실패 시 계정 잠금 기준 |
+| LOGIN_LOCK_MINUTES | 1~1440 | 잠긴 계정이 자동으로 풀리기까지의 시간(분) |
+| NOTICE_MAX_COUNT | 0~50 | 게시글 목록 상단에 고정할 최신 공지 개수 |
+| POST_PAGE_SIZE_OPTIONS | 1~100 숫자, 최대 10개 | 게시글 목록의 페이지 크기 선택지 (첫 번째 값이 기본) |
 
-좌측 사이드바에 "관리자 설정" 메뉴를 ADMIN Role에게만 노출하고, 진입 시 `system_config_group` 목록을 좌측 서브 메뉴로, 선택된 그룹의 `system_config_item` 목록을 key-value 입력 폼(우측 영역에 라벨+입력칸)으로 렌더링하는 화면을 구성할 예정입니다. `value_type`이 `LIST`인 항목은 콤마로 구분해 입력하도록 안내합니다. 화면/API 접근 모두 ADMIN Role로 제한합니다 (`SecurityConfig`에서 API 경로 제한 + 화면 진입 시 `/api/members/me`의 role 확인 후 비ADMIN은 리다이렉트).
+- 저장할 때 공백/중복을 제거하고 정렬합니다. (예: `" 50, 10,10"` → `10,50`)
+- DB 값이 없거나 잘못되어 있어도 로그인 같은 핵심 기능이 멈추지 않도록, `SystemConfigReader`가 기본값으로 대체하고 경고 로그를 남깁니다.
+- 새 설정 항목은 **마이그레이션(INSERT)과 `SystemConfigKey`에 함께** 추가합니다.
+
+**관리자 설정 페이지 (`/settings`)**
+
+왼쪽에서 그룹을 고르면 그 그룹의 항목이 입력 폼으로 나오고, 저장은 그룹 단위로 한 번에 합니다. 하나라도 잘못된 값이면 전체가 저장되지 않습니다.
+
+| API | 설명 |
+|---|---|
+| `GET /api/admin/configs` | 그룹과 항목 전체 조회 |
+| `PUT /api/admin/configs/{groupCode}` | 그룹 단위 일괄 수정 (`{ "values": { "설정키": "값" } }`) |
+
+접근 제한은 `SecurityConfig`가 `/api/admin/**`를 ADMIN 권한으로 막는 것이 기준입니다. 사이드바 메뉴 숨김과 비관리자를 `/main`으로 보내는 처리는 화면 편의입니다.
 
 ### 개인정보 암호화 전략
 
@@ -447,8 +479,13 @@ POST /api/members/signup { username, password, email, emailVerificationToken }
 ### 계정 잠금 정책
 
 - 로그인 실패 시 `login_fail_count`를 1씩 증가시킵니다.
-- `login_fail_count`가 5에 도달하면 `status`를 `LOCKED`로 변경합니다.
+- `login_fail_count`가 설정값 `LOGIN_MAX_FAIL_COUNT`(기본 5)에 도달하면 `status`를 `LOCKED`로 변경합니다.
+- 실패 횟수와 이력은 예외가 발생해도 커밋되어야 하므로, `LoginCommandService`에 `noRollbackFor = CustomException.class`를 지정합니다. (지정하지 않으면 로그인 실패 예외와 함께 롤백되어 잠금이 동작하지 않습니다)
 - 로그인 성공 시 `login_fail_count`를 0으로 초기화합니다.
+- 잠긴 지 설정값 `LOGIN_LOCK_MINUTES`(기본 30분)가 지나면 자동으로 풀립니다. 별도 스케줄러 없이, 시간이 지난 뒤 처음 로그인하거나 토큰을 재발급할 때 해제합니다.
+- 잠긴 동안의 시도는 잠금 시간을 늘리지 않습니다. 풀린 뒤에는 실패 횟수를 0부터 다시 셉니다.
+- 로그인, 토큰 재발급, 구글 로그인이 모두 `AccountLockService`의 같은 기준을 씁니다. 구글 로그인 중 잠긴 계정이면 `/?loginError=locked`로 보내 안내합니다.
+- `locked_at`이 NULL인 LOCKED 계정(DB에서 직접 잠근 경우)은 자동으로 풀리지 않습니다.
 
 ## 인증 / 보안 아키텍처
 
@@ -509,6 +546,7 @@ static
  │   │   └─ oauth-success.html
  │   ├─ admin
  │   │   ├─ main.html
+ │   │   ├─ settings.html          # /settings (관리자 설정)
  │   │   └─ board
  │   │       ├─ list.html          # /board
  │   │       ├─ detail.html        # /board/{id}
@@ -529,6 +567,7 @@ static
      └─ admin
          ├─ admin-layout.js        # 관리자 공통 레이아웃(탑바+사이드바) 주입
          ├─ main.js                # admin/main.html 전용
+         ├─ settings.js            # 관리자 설정
          └─ board
              ├─ board-common.js    # 게시판 공통 (로그인 확인, API 호출, 날짜 포맷)
              ├─ board-list.js      # 목록 (검색 조건을 URL 쿼리스트링에 유지)
@@ -588,7 +627,7 @@ admin/*.html
 - Redis 기반 이메일 인증코드 발급 및 만료 처리 (TTL)
 - 인증코드 메일 발송 (SMTP, 미설정 시 서버 로그 출력), 재발송 1분 제한, 5회 오입력 시 코드 폐기
 - 회원가입 시 이메일 인증 여부 서버 검증 (인증 완료 토큰)
-- 로그인 실패 5회 시 계정 잠금
+- 로그인 실패가 설정 횟수(기본 5회)에 도달하면 계정 잠금
 
 ### 게시판
 - 게시글 목록 조회 (QueryDSL, 공지 상단 고정, 댓글 수/조회수/작성자/카테고리명 표시, 페이지네이션)
@@ -825,14 +864,19 @@ http://localhost:8080/swagger-ui/index.html
 
 ## 테스트 전략
 
-- JUnit5 기반 단위 테스트 / 통합 테스트
-- 각 도메인(`member`, `auth`, `board`) 개발과 병행해서 테스트 코드 작성
-- 우선순위: 인증/인가(JWT 발급·검증, 토큰 재발급) → 회원가입(이메일 인증 포함) → 게시판 CRUD/검색
-- Repository 계층은 H2 기반 통합 테스트, Service 계층은 Mockito 기반 단위 테스트로 분리
-
 ```bash
 ./gradlew test
 ```
+
+PostgreSQL, Redis, 메일 서버 없이 실행됩니다. `test` 프로필이 H2 메모리 DB(PostgreSQL 호환 모드)에 운영과 같은 Flyway 마이그레이션을 적용하며, 개발 DB(`application-local.yml`)는 사용하지 않습니다.
+
+| 종류 | 대상 |
+|---|---|
+| 통합 테스트 (`IntegrationTest` 상속) | HTTP 요청부터 DB까지 실제 흐름: 로그인/재발급/로그아웃, 회원가입, 구글 로그인 이후 처리, 게시판, 관리자 설정, 권한, 에러 응답 |
+| 단위 테스트 | Command Service 규칙, 설정값 검증, JWT, 암호화, Redis 구현체의 TTL/횟수 제한, 메일 발송 |
+
+- 통합 테스트에는 `@Transactional`을 붙이지 않습니다. 바깥 트랜잭션이 있으면 서비스의 커밋/롤백이 실제와 달라져, "예외와 함께 저장 내용이 롤백되는" 버그를 놓치기 때문입니다. 대신 매 테스트 전에 데이터를 비웁니다.
+- H2는 PostgreSQL과 완전히 같지 않고 Redis도 메모리 구현체로 대체하므로, DB 고유 기능이나 Redis 연결 자체는 실제 앱으로 확인합니다.
 
 ## CI/CD
 
@@ -871,17 +915,18 @@ GitHub Actions를 통해 push/PR 시 빌드 및 테스트를 자동 실행합니
 - [x] 게시글 카테고리를 PostCategory enum으로 전환 (공지/자유/질문, adminOnly 속성 보유, member.Role 비의존)
 - [x] V7 마이그레이션: code/code_group 테이블 폐기, system_config_group/system_config_item 신설
 - [x] SystemConfigGroup/SystemConfigItem 엔티티 및 Repository 구현
-- [ ] 설정값 조회/수정 API (Query/Command Service, Controller) - 단건 수정 vs 그룹 단위 일괄 수정 방식 결정 필요
-- [ ] LoginCommandService가 로그인 실패 허용 횟수를 하드코딩 대신 LOGIN_MAX_FAIL_COUNT 설정값에서 읽도록 변경
-- [ ] 관리자 설정 페이지 화면 (좌측 그룹 메뉴 + key-value 입력 폼, ADMIN 전용 접근 제어)
+- [x] 설정값 조회/수정 API (Query/Command Service, Controller) - 그룹 단위 일괄 수정
+- [x] LoginCommandService가 로그인 실패 허용 횟수를 하드코딩 대신 LOGIN_MAX_FAIL_COUNT 설정값에서 읽도록 변경
+- [x] 관리자 설정 페이지 화면 (좌측 그룹 메뉴 + key-value 입력 폼, ADMIN 전용 접근 제어)
 - [x] 게시글 상세 API
 - [x] 게시글 작성/수정/삭제 API (PostCategory.adminOnly 기준 작성 권한 검증 포함)
 - [x] 댓글 작성/삭제 API
 - [x] 게시판 화면 (목록 실데이터 연동, 상세, 작성/수정)
 - [ ] 댓글 수정
+- [x] 잠긴 계정 자동 해제 (관리자 설정값 LOGIN_LOCK_MINUTES)
 - [ ] 인증코드 발송 시 이미 가입된 이메일에 대한 안내 처리
 - [ ] Swagger API 문서 보강 (각 API에 어노테이션 추가)
-- [ ] 테스트 코드 작성
+- [x] 테스트 코드 작성
 - [ ] Docker Compose 환경 구성
 - [ ] GitHub Actions CI/CD 구성
 

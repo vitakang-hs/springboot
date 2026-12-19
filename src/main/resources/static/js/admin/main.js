@@ -28,6 +28,7 @@
             // 소셜 로그인 전용 계정은 username이 없으므로 이메일로 대체 표시
             // setAdminUserLabel은 admin-layout.js가 탑바에 노출하는 전역 함수
             window.setAdminUserLabel((me.username || me.email) + ' 님');
+            window.setAdminRole(me.role);
         } catch (err) {
             // fetchWithAuth가 재발급마저 실패하면 이미 로그인 페이지로 이동시키므로,
             // 여기 도달했다는 건 그 외의 예외적인 상황

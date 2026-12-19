@@ -5,6 +5,7 @@ import com.hyunsu.springboot.auth.domain.service.RefreshTokenManager;
 import com.hyunsu.springboot.auth.infrastructure.jwt.JwtProvider;
 import com.hyunsu.springboot.global.exception.CustomException;
 import com.hyunsu.springboot.global.exception.ErrorCode;
+import com.hyunsu.springboot.member.application.command.AccountLockService;
 import com.hyunsu.springboot.member.domain.model.entity.Member;
 import com.hyunsu.springboot.member.domain.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +32,7 @@ public class TokenReissueCommandService {
     private final MemberRepository memberRepository;
     private final JwtProvider jwtProvider;
     private final RefreshTokenManager refreshTokenManager;
+    private final AccountLockService accountLockService;
 
     public ReissueCommandResult reissue(String refreshToken) {
         if (refreshToken == null || !jwtProvider.isValid(refreshToken)) {
@@ -46,9 +48,7 @@ public class TokenReissueCommandService {
         Member member = memberRepository.findById(memberId)
                 .orElseThrow(() -> new CustomException(ErrorCode.MEMBER_NOT_FOUND));
 
-        if (!member.isLoginable()) {
-            throw new CustomException(ErrorCode.ACCOUNT_LOCKED);
-        }
+        accountLockService.verifyLoginable(member);
 
         String newAccessToken = jwtProvider.createAccessToken(member.getId(), member.getRole().name());
 

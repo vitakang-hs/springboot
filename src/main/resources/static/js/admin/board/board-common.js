@@ -21,6 +21,7 @@
         try {
             const me = await api('/api/members/me');
             window.setAdminUserLabel((me.username || me.email) + ' 님');
+            window.setAdminRole(me.role);
             return me;
         } catch (err) {
             console.error(err);

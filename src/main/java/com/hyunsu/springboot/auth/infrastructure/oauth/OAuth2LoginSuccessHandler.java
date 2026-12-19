@@ -3,6 +3,8 @@ package com.hyunsu.springboot.auth.infrastructure.oauth;
 import com.hyunsu.springboot.auth.domain.service.RefreshTokenManager;
 import com.hyunsu.springboot.auth.infrastructure.jwt.JwtProvider;
 import com.hyunsu.springboot.global.config.properties.AuthCookieProperties;
+import com.hyunsu.springboot.global.exception.CustomException;
+import com.hyunsu.springboot.global.exception.ErrorCode;
 import com.hyunsu.springboot.member.application.command.OAuthLoginCommandService;
 import com.hyunsu.springboot.member.application.command.dto.OAuthLoginCommand;
 import com.hyunsu.springboot.member.application.command.dto.OAuthLoginCommandResult;
@@ -42,6 +44,7 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
     private static final String REFRESH_TOKEN_COOKIE_NAME = "refreshToken";
     private static final String OAUTH_SUCCESS_REDIRECT_PATH = "/oauth/success";
     private static final String SIGNUP_REDIRECT_PATH = "/signup";
+    private static final String LOCKED_REDIRECT_PATH = "/?loginError=locked";
 
     private final OAuthLoginCommandService oAuthLoginCommandService;
     private final MemberRepository memberRepository;
@@ -78,7 +81,15 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
         String providerId = oAuth2User.getAttribute("sub");
 
         OAuthLoginCommand command = new OAuthLoginCommand(OAuthProvider.GOOGLE, providerId, email);
-        OAuthLoginCommandResult result = oAuthLoginCommandService.login(command);
+        OAuthLoginCommandResult result;
+        try {
+            result = oAuthLoginCommandService.login(command);
+        } catch (CustomException e) {
+            if (e.getErrorCode() != ErrorCode.ACCOUNT_LOCKED) throw e;
+            // 이 핸들러는 API가 아니라 화면 이동이므로, 로그인 화면으로 보내 안내한다 (문구는 login.js)
+            response.sendRedirect(LOCKED_REDIRECT_PATH);
+            return;
+        }
 
         if (result.needsSignup()) {
             redirectToSignup(response, email);

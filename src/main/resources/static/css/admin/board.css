@@ -268,10 +268,16 @@
 
 /* ===== 구분 탭 (목록) ===== */
 
+.board-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+}
+
 .board-tabs {
     display: flex;
     gap: 6px;
-    margin-bottom: 14px;
 }
 
 .board-tab {
