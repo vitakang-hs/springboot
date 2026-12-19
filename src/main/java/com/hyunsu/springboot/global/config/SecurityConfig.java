@@ -1,6 +1,7 @@
 package com.hyunsu.springboot.global.config;
 
 import com.hyunsu.springboot.global.security.AuthenticationTokenFilterProvider;
+import com.hyunsu.springboot.global.security.JwtAccessDeniedHandler;
 import com.hyunsu.springboot.global.security.JwtAuthenticationEntryPoint;
 import com.hyunsu.springboot.global.security.OAuthLoginProvider;
 import org.springframework.context.annotation.Bean;
@@ -23,15 +24,18 @@ public class SecurityConfig {
 
     private final AuthenticationTokenFilterProvider authenticationTokenFilterProvider;
     private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
+    private final JwtAccessDeniedHandler jwtAccessDeniedHandler;
     private final OAuthLoginProvider oAuthLoginProvider;
 
     public SecurityConfig(
             AuthenticationTokenFilterProvider authenticationTokenFilterProvider,
             JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint,
+            JwtAccessDeniedHandler jwtAccessDeniedHandler,
             OAuthLoginProvider oAuthLoginProvider
     ) {
         this.authenticationTokenFilterProvider = authenticationTokenFilterProvider;
         this.jwtAuthenticationEntryPoint = jwtAuthenticationEntryPoint;
+        this.jwtAccessDeniedHandler = jwtAccessDeniedHandler;
         this.oAuthLoginProvider = oAuthLoginProvider;
     }
 
@@ -53,12 +57,13 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable) // NOSONAR - 위 사유로 검토 완료 (java:S4502)
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(jwtAuthenticationEntryPoint)
+                        .accessDeniedHandler(jwtAccessDeniedHandler)
                 )
                 .authorizeHttpRequests(auth -> auth
                         // 화면 (정적 리소스 + 정적 HTML)
                         .requestMatchers(
                                 "/", "/signup", "/find-password", "/oauth/success", "/main",
-                                "/board", "/board/**",
+                                "/board", "/board/**", "/settings",
                                 "/*.html",
                                 "/css/**", "/js/**",
                                 "/error/**"
@@ -86,6 +91,9 @@ public class SecurityConfig {
                                 "/oauth2/**",
                                 "/login/oauth2/**"
                         ).permitAll()
+
+                        // 관리자 전용 API
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
                         // 그 외 모든 API는 인증 필요
                         .requestMatchers("/api/**").authenticated()

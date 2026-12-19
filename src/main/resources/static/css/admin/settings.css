@@ -1,0 +1,61 @@
+/* ===== 관리자 설정 (버튼/입력칸 기본 스타일과 색상 토큰은 board.css를 함께 사용) ===== */
+
+.settings-layout {
+    display: flex;
+    gap: 28px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    padding-top: 20px;
+}
+
+.settings-groups {
+    flex: 0 0 140px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.settings-group {
+    padding: 9px 14px;
+    border: none;
+    border-radius: 10px;
+    background: none;
+    color: #b6aedd;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+.settings-group:hover,
+.settings-group[aria-current="true"] {
+    background: var(--board-surface-active);
+    color: #e8e4fa;
+}
+
+.settings-form {
+    flex: 1;
+    max-width: 520px;
+}
+
+.settings-field {
+    margin-bottom: 20px;
+}
+
+.settings-field label {
+    display: block;
+    margin-bottom: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #e8e4fa;
+}
+
+.settings-hint {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #9893b8;
+}
+
+.settings-actions {
+    display: flex;
+    justify-content: flex-end;
+}

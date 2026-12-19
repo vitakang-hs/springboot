@@ -39,7 +39,7 @@ public class PostQueryRepositoryImpl implements PostQueryRepository {
     private static final QMember member = QMember.member;
 
     @Override
-    public Page<PostListResult> findPostList(PostSearchCondition condition, Pageable pageable) {
+    public Page<PostListResult> findPostList(PostSearchCondition condition, Pageable pageable, int pinnedNoticeCount) {
 
         // 1. 댓글 수 서브쿼리
         var commentCount = JPAExpressions
@@ -76,7 +76,7 @@ public class PostQueryRepositoryImpl implements PostQueryRepository {
                         categoryEq(condition.categoryCode()),
                         keywordMatches(condition.searchType(), condition.keyword())
                 )
-                .orderBy(noticeFirst(), post.createdAt.desc())
+                .orderBy(pinnedFirst(findPinnedNoticeIds(pinnedNoticeCount)), post.createdAt.desc(), post.id.desc())
                 .offset(pageable.getOffset())
                 .limit(pageable.getPageSize())
                 .fetch();
@@ -148,12 +148,23 @@ public class PostQueryRepositoryImpl implements PostQueryRepository {
                 .fetch();
     }
 
-    // 공지 상단 고정: category = 'NOTICE' 인 게시글을 먼저
-    // (CASE WHEN category = 'NOTICE' THEN 0 ELSE 1 END. boolean식.when(true) 형태는
-    //  "CASE (category = ?) WHEN true ..."로 변환되어 Hibernate 7 HQL 파서가 거부하므로 CaseBuilder를 쓴다)
-    private OrderSpecifier<Integer> noticeFirst() {
+    // 상단에 고정할 공지: 삭제되지 않은 공지 중 최신 N개
+    private List<Long> findPinnedNoticeIds(int count) {
+        if (count == 0) return List.of();
+        return queryFactory
+                .select(post.id)
+                .from(post)
+                .where(post.category.eq(NOTICE_CATEGORY), post.deletedAt.isNull())
+                .orderBy(post.createdAt.desc(), post.id.desc())
+                .limit(count)
+                .fetch();
+    }
+
+    // 고정 대상 공지를 먼저 (CASE WHEN id IN (...) THEN 0 ELSE 1 END)
+    private OrderSpecifier<Integer> pinnedFirst(List<Long> pinnedIds) {
+        BooleanExpression pinned = pinnedIds.isEmpty() ? post.id.isNull() : post.id.in(pinnedIds);
         return new CaseBuilder()
-                .when(post.category.eq(NOTICE_CATEGORY)).then(0)
+                .when(pinned).then(0)
                 .otherwise(1)
                 .asc();
     }

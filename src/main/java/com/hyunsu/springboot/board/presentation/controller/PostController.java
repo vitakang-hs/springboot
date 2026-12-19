@@ -84,6 +84,15 @@ public class PostController {
     }
 
     /**
+     * 목록 화면의 페이지 크기 선택지 (관리자 설정값).
+     * GET /api/posts/page-size-options
+     */
+    @GetMapping("/page-size-options")
+    public ApiResponse<List<Integer>> getPageSizeOptions() {
+        return ApiResponse.success(postListQueryService.getPageSizeOptions());
+    }
+
+    /**
      * 작성 가능한 게시글 구분 목록.
      * GET /api/posts/categories
      *

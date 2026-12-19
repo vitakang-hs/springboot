@@ -1,0 +1,37 @@
+# 테스트 전용 프로필. 개발용 PostgreSQL/Redis(application-local.yml)를 절대 사용하지 않는다.
+# - DB: H2 메모리 DB (PostgreSQL 호환 모드) + 운영과 같은 Flyway 마이그레이션
+# - Redis: InMemoryRedisStores의 메모리 구현체로 대체
+# 아래 비밀값은 테스트에서만 쓰는 더미 값이다.
+spring:
+  datasource:
+    url: jdbc:h2:mem:springboot-test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;NON_KEYWORDS=VALUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  jpa:
+    show-sql: false
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: test-client-id
+            client-secret: test-client-secret
+            scope:
+              - email
+              - profile
+
+hyunsu:
+  jwt:
+    secret: test-only-jwt-secret-0123456789-0123456789-0123456789
+    access-token-validity-minutes: 30
+    refresh-token-validity-days: 14
+  crypto:
+    aes:
+      secret: test-only-aes-secret
+      salt: test-only-aes-salt
+    hash:
+      salt: test-only-hash-salt
+  auth:
+    cookie:
+      secure: false

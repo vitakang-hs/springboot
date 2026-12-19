@@ -13,7 +13,8 @@
 (function () {
     const MENU_ITEMS = [
         { label: 'HOME',          path: '/main',  enabled: true  },
-        { label: 'COMMUNICATION', path: '/board', enabled: true  }
+        { label: 'COMMUNICATION', path: '/board', enabled: true  },
+        { label: '관리자 설정',   path: '/settings', enabled: true, adminOnly: true } // 관리자로 확인되면 노출
         // 추가 메뉴는 여기에 { label, path, enabled: true } 형태로 추가한다.
     ];
 
@@ -54,7 +55,7 @@
         }
 
         return `
-            <a href="${item.path}" class="admin-menu-item${activeClass}">
+            <a href="${item.path}" class="admin-menu-item${activeClass}"${item.adminOnly ? ' data-admin-only hidden' : ''}>
                 ${item.label}
             </a>
         `;
@@ -83,6 +84,14 @@
     window.setAdminUserLabel = function (text) {
         const label = document.getElementById('adminUserLabel');
         if (label) label.textContent = text;
+    };
+
+    /**
+     * 내 정보(/api/members/me)의 role에 따라 관리자 전용 메뉴를 보여준다.
+     * 메뉴를 숨기는 것은 화면 편의이고, 실제 권한은 서버(/api/admin/**)가 검증한다.
+     */
+    window.setAdminRole = function (role) {
+        document.querySelectorAll('[data-admin-only]').forEach(item => { item.hidden = role !== 'ADMIN'; });
     };
 
     renderLayout();

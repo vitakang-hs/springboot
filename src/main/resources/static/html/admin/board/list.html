@@ -19,12 +19,19 @@
         <h2 class="board-title">커뮤니티</h2>
     </div>
 
-    <!-- 구분 탭: board-list.js가 /api/posts?categoryCode= 로 필터링 -->
-    <div class="board-tabs" id="categoryTabs">
-        <button type="button" class="board-tab board-tab--active" data-category="">전체</button>
-        <button type="button" class="board-tab" data-category="NOTICE">공지</button>
-        <button type="button" class="board-tab" data-category="FREE">자유</button>
-        <button type="button" class="board-tab" data-category="QNA">질문</button>
+    <div class="board-toolbar">
+        <!-- 구분 탭: board-list.js가 /api/posts?categoryCode= 로 필터링 -->
+        <div class="board-tabs" id="categoryTabs">
+            <button type="button" class="board-tab board-tab--active" data-category="">전체</button>
+            <button type="button" class="board-tab" data-category="NOTICE">공지</button>
+            <button type="button" class="board-tab" data-category="FREE">자유</button>
+            <button type="button" class="board-tab" data-category="QNA">질문</button>
+        </div>
+        <!-- 선택지는 관리자 설정값(POST_PAGE_SIZE_OPTIONS)으로 board-list.js가 채운다 -->
+        <div>
+            <label for="pageSize" class="sr-only">한 페이지에 볼 글 수</label>
+            <select class="search-select" id="pageSize"></select>
+        </div>
     </div>
 
     <div class="board-wrap">

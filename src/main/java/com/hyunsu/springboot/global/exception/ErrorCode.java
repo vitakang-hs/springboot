@@ -38,7 +38,12 @@ public enum ErrorCode {
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "AUTH_001", "아이디 또는 비밀번호가 올바르지 않습니다."),
     ACCOUNT_LOCKED(HttpStatus.LOCKED, "AUTH_002", "로그인 실패 횟수를 초과하여 계정이 잠겼습니다."),
     INVALID_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH_003", "유효하지 않은 토큰입니다."),
-    EXPIRED_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH_004", "만료된 토큰입니다.");
+    EXPIRED_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH_004", "만료된 토큰입니다."),
+    ACCESS_DENIED(HttpStatus.FORBIDDEN, "AUTH_005", "접근 권한이 없습니다."),
+
+    // ===== Config (관리자 설정) =====
+    CONFIG_NOT_FOUND(HttpStatus.NOT_FOUND, "CONFIG_001", "존재하지 않는 설정 항목입니다."),
+    CONFIG_VALUE_INVALID(HttpStatus.BAD_REQUEST, "CONFIG_002", "설정값이 올바르지 않습니다.");
 
     private final HttpStatus status;
     private final String code;

@@ -67,6 +67,15 @@ public class ViewController {
         return "forward:/html/admin/board/write.html";
     }
 
+    /**
+     * 관리자 설정. 화면 파일 자체는 누구나 받을 수 있고(데이터 없음), 관리자 여부는 settings.js가 확인해
+     * 비관리자를 /main으로 보낸다. 실제 데이터 접근은 /api/admin/** 권한으로 막는다.
+     */
+    @GetMapping("/settings")
+    public String settings() {
+        return "forward:/html/admin/settings.html";
+    }
+
     @GetMapping("/error/404")
     public String error404() {
         return "forward:/html/error/404.html";

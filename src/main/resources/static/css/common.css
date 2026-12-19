@@ -1,5 +1,11 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
+/* hidden 속성이 있으면 항상 숨긴다.
+ * 브라우저 기본 규칙은 우선순위가 낮아, .클래스에 display: flex 등을 주면 hidden이 무시된다.
+ * (클래스 하나보다 우선순위가 높도록 html을 함께 지정)
+ */
+html [hidden] { display: none; }
+
 body {
     width: 100vw;
     height: 100vh;

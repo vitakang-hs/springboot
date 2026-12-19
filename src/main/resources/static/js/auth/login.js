@@ -18,6 +18,12 @@
         // 실패하면(로그인 안 된 상태) 아무 동작도 하지 않고 로그인 폼을 그대로 보여준다.
     }
 
+    // 구글 로그인 중 계정이 잠겨 있어 돌아온 경우 (OAuth2LoginSuccessHandler)
+    if (new URLSearchParams(window.location.search).get('loginError') === 'locked') {
+        history.replaceState(null, '', '/');
+        Modal.alert('로그인 실패 횟수를 초과하여 계정이 잠겨 있습니다. 잠시 후 다시 시도해 주세요.', { type: 'error' });
+    }
+
     const usernameInput = document.getElementById('username');
     const passwordInput = document.getElementById('password');
     const submitBtn = form.querySelector('.btn-primary');

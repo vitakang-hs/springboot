@@ -1,5 +1,6 @@
 package com.hyunsu.springboot.member.application.command;
 
+import com.hyunsu.springboot.global.exception.CustomException;
 import com.hyunsu.springboot.global.security.crypto.EmailHasher;
 import com.hyunsu.springboot.member.application.command.dto.OAuthLoginCommand;
 import com.hyunsu.springboot.member.application.command.dto.OAuthLoginCommandResult;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * 비밀번호 검증, 로그인 실패 카운트 등 로컬 로그인(LoginCommandService)의 정책은 적용하지 않는다.
  * (OAuth 인증 자체가 이미 신뢰할 수 있는 외부 인증이므로)
+ * 단, 이미 잠긴 계정은 토큰 재발급도 거부되어 로그인이 유지되지 않으므로 여기서 함께 거부한다.
  */
 @Service
 @RequiredArgsConstructor
@@ -33,8 +35,20 @@ public class OAuthLoginCommandService {
     private final MemberRepository memberRepository;
     private final MemberOAuthRepository memberOAuthRepository;
     private final EmailHasher emailHasher;
+    private final AccountLockService accountLockService;
 
+    /**
+     * @throws CustomException 계정이 잠겨 있으면 ACCOUNT_LOCKED
+     */
     public OAuthLoginCommandResult login(OAuthLoginCommand command) {
+        OAuthLoginCommandResult result = findMember(command);
+        if (!result.needsSignup()) {
+            memberRepository.findById(result.memberId()).ifPresent(accountLockService::verifyLoginable);
+        }
+        return result;
+    }
+
+    private OAuthLoginCommandResult findMember(OAuthLoginCommand command) {
         return memberOAuthRepository
                 .findByProviderAndProviderId(command.provider(), command.providerId())
                 .map(oauth -> OAuthLoginCommandResult.of(oauth.getMemberId()))

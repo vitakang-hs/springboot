@@ -21,11 +21,11 @@ public interface PostQueryRepository {
 
     /**
      * 게시글 목록 조회.
-     * - 공지(isNotice=true)는 항상 상단에 고정된다.
+     * - 최신 공지 pinnedNoticeCount개만 상단에 고정되고, 나머지 공지는 일반 글처럼 날짜순에 섞인다.
      * - 삭제된 게시글(deletedAt IS NOT NULL)은 제외된다.
      * - categoryCode, keyword 는 null 이면 조건에서 제외된다.
      */
-    Page<PostListResult> findPostList(PostSearchCondition condition, Pageable pageable);
+    Page<PostListResult> findPostList(PostSearchCondition condition, Pageable pageable, int pinnedNoticeCount);
 
     /**
      * 게시글 상세 조회 (작성자명 포함, 댓글 제외). 삭제된 게시글이면 empty.

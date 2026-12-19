@@ -43,8 +43,6 @@ import java.time.LocalDateTime;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Member {
 
-    private static final short MAX_LOGIN_FAIL_COUNT = 5;
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -71,6 +69,9 @@ public class Member {
 
     @Column(name = "login_fail_count", nullable = false)
     private short loginFailCount;
+
+    @Column(name = "locked_at")
+    private LocalDateTime lockedAt; // 로그인 실패로 잠긴 시각. LOCKED인데 null이면 자동 해제 대상이 아님
 
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -118,11 +119,25 @@ public class Member {
         return this.status == MemberStatus.ACTIVE;
     }
 
-    public void recordLoginFailure() {
+    /**
+     * @param maxFailCount 잠금 기준 횟수 (관리자 설정값 LOGIN_MAX_FAIL_COUNT)
+     * @param now          현재 시각 (잠기는 경우 잠금 시각으로 기록)
+     */
+    public void recordLoginFailure(int maxFailCount, LocalDateTime now) {
         this.loginFailCount++;
-        if (this.loginFailCount >= MAX_LOGIN_FAIL_COUNT) {
+        if (this.loginFailCount >= maxFailCount) {
             this.status = MemberStatus.LOCKED;
+            this.lockedAt = now;
         }
+    }
+
+    /**
+     * 잠금 해제. 실패 횟수도 함께 초기화해, 풀린 직후 한 번 틀렸다고 바로 다시 잠기지 않게 한다.
+     */
+    public void unlock() {
+        this.status = MemberStatus.ACTIVE;
+        this.loginFailCount = 0;
+        this.lockedAt = null;
     }
 
     public void recordLoginSuccess() {

@@ -1,14 +1,14 @@
 /**
  * 게시글 목록 (/board).
  *
- * 검색 조건(구분/검색어/페이지)은 URL 쿼리스트링(?category=&type=&keyword=&page=)에 유지한다.
+ * 검색 조건(구분/검색어/페이지/페이지 크기)은 URL 쿼리스트링(?category=&type=&keyword=&page=&size=)에 유지한다.
  * 그래서 상세에서 뒤로가기하거나 새로고침해도 보던 목록이 그대로 다시 열린다.
  */
 (function () {
-    const PAGE_SIZE = 15;
     const PAGE_GROUP_SIZE = 5; // 페이지 번호 버튼을 한 번에 몇 개 보여줄지
 
     const { el, formatDate, badgeClass } = BoardPage;
+    let pageSizeOptions = []; // 관리자 설정값. 첫 번째 값이 기본 페이지 크기
 
     init().catch(err => console.error(err));
 
@@ -16,17 +16,29 @@
         const me = await BoardPage.init();
         if (!me) return;
 
+        await loadPageSizeOptions();
         restoreSearchInputs();
         bindEvents();
         await loadPosts();
     }
 
+    async function loadPageSizeOptions() {
+        pageSizeOptions = await BoardPage.api('/api/posts/page-size-options');
+        document.getElementById('pageSize').replaceChildren(...pageSizeOptions.map(size => {
+            const option = el('option', null, `${size}개씩`);
+            option.value = size;
+            return option;
+        }));
+    }
+
     function currentState() {
         const params = new URLSearchParams(window.location.search);
+        const size = Number(params.get('size'));
         return {
             category: params.get('category') || '',
             type: params.get('type') || 'TITLE_CONTENT',
             keyword: params.get('keyword') || '',
+            size: pageSizeOptions.includes(size) ? size : pageSizeOptions[0],
             page: Math.max(0, parseInt(params.get('page') || '0', 10) || 0)
         };
     }
@@ -39,6 +51,7 @@
             params.set('type', next.type);
             params.set('keyword', next.keyword);
         }
+        if (next.size !== pageSizeOptions[0]) params.set('size', String(next.size));
         if (next.page > 0) params.set('page', String(next.page));
 
         const query = params.toString();
@@ -51,6 +64,7 @@
         const state = currentState();
         document.getElementById('searchType').value = state.type;
         document.getElementById('searchKeyword').value = state.keyword;
+        document.getElementById('pageSize').value = String(state.size);
         document.querySelectorAll('.board-tab').forEach(tab => {
             tab.classList.toggle('board-tab--active', tab.dataset.category === state.category);
         });
@@ -58,7 +72,7 @@
 
     async function loadPosts() {
         const state = currentState();
-        const params = new URLSearchParams({ page: state.page, size: PAGE_SIZE });
+        const params = new URLSearchParams({ page: state.page, size: state.size });
         if (state.category) params.set('categoryCode', state.category);
         if (state.keyword) {
             params.set('searchType', state.type);
@@ -147,6 +161,10 @@
             const tab = e.target.closest('.board-tab');
             if (!tab) return;
             navigate({ category: tab.dataset.category, page: 0 });
+        });
+
+        document.getElementById('pageSize').addEventListener('change', function (e) {
+            navigate({ size: Number(e.target.value), page: 0 });
         });
 
         document.getElementById('searchBtn').addEventListener('click', function () {
